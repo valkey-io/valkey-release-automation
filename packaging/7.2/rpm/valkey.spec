@@ -39,8 +39,7 @@
     DEBUG="" \\\
     V=1 \\\
     BUILD_WITH_SYSTEMD=yes \\\
-    BUILD_TLS=yes \\\
-    USE_SYSTEM_JEMALLOC=yes
+    BUILD_TLS=yes
 
 %global install_flags \\\
     %{build_flags} \\\
@@ -53,7 +52,7 @@ Summary:        Persistent key-value database
 
 # valkey: BSD-3-Clause
 # hiredis: BSD-3-Clause
-# hdrhistogram, linenoise: BSD-2-Clause
+# hdrhistogram, linenoise, jemalloc: BSD-2-Clause
 # lua: MIT
 # fpconv: BSL-1.0
 License:        BSD-3-Clause AND BSD-2-Clause AND MIT AND BSL-1.0
@@ -90,7 +89,6 @@ BuildRequires:  tcl
 BuildRequires:  openssl
 
 %if 0%{?is_suse}
-BuildRequires:  jemalloc-devel
 BuildRequires:  libopenssl-devel >= 1.1.1
 BuildRequires:  pkgconfig
 BuildRequires:  python3
@@ -99,7 +97,6 @@ BuildRequires:  sysuser-tools
 BuildRequires:  pkgconfig(libsystemd)
 BuildRequires:  pkgconfig(systemd)
 %else
-BuildRequires:  jemalloc-devel
 BuildRequires:  pkgconfig
 BuildRequires:  python3
 BuildRequires:  systemd-devel
@@ -132,6 +129,7 @@ Provides:       bundled(lua-libs) = 5.1.5
 Provides:       bundled(linenoise) = 1.0
 Provides:       bundled(hdr_histogram) = 0.11.8
 Provides:       bundled(fpconv)
+Provides:       bundled(jemalloc) = 5.3.0
 
 Provides:       valkey(modules_abi)%{?_isa} = %{valkey_modules_abi}
 
@@ -226,7 +224,11 @@ mv deps/hiredis/COPYING           COPYING-hiredis-BSD-3-Clause
 mv deps/hdr_histogram/LICENSE.txt LICENSE-hdrhistogram
 mv deps/hdr_histogram/COPYING.txt COPYING-hdrhistogram
 mv deps/fpconv/LICENSE.txt        LICENSE-fpconv
+cp deps/jemalloc/COPYING          COPYING-jemalloc
 
+# Build the bundled jemalloc, not the system one: active defragmentation
+# (activedefrag) is compiled in only with it (src/allocator_defrag.h).
+# jemalloc fixes its page size at build time; use 64K where kernels may.
 %ifarch %ix86 %arm x86_64 s390x
 sed -e 's/--with-lg-quantum/--with-lg-page=12 --with-lg-quantum/' -i deps/Makefile
 %endif
@@ -416,6 +418,7 @@ EOF
 %license LICENSE-hdrhistogram
 %license COPYING-hdrhistogram
 %license LICENSE-fpconv
+%license COPYING-jemalloc
 %license COPYING-hiredis-BSD-3-Clause
 %doc 00-RELEASENOTES README.md
 %if 0%{?is_suse}

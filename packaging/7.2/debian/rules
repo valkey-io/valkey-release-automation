@@ -14,6 +14,16 @@ export DEB_LDFLAGS_MAINT_APPEND = -Wl,-no-as-needed -ldl -latomic -llzf
 # VALKEY_DOC_VERSION is unused but kept for consistency
 VALKEY_DOC_VERSION = 7.2.0
 
+include /usr/share/dpkg/architecture.mk
+
+# Link Valkey's bundled jemalloc, not the distribution's libjemalloc: active
+# defragmentation (activedefrag) is compiled in only with the bundled copy
+# (src/allocator_defrag.h). jemalloc fixes its page size at build time, so
+# build it for 64K pages where kernels may use them, as the RPM spec does.
+ifneq (,$(filter $(DEB_HOST_ARCH),arm64 ppc64el))
+JEMALLOC_OPTS = JEMALLOC_CONFIGURE_OPTS=--with-lg-page=16
+endif
+
 # Build jemalloc in parallel
 ifneq (,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
 	NUMJOBS = $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
@@ -30,7 +40,7 @@ override_dh_auto_clean:
 	rm -rf valkey-doc-$(VALKEY_DOC_VERSION) valkey-doc-$(VALKEY_DOC_VERSION).tar.gz
 
 override_dh_auto_build:
-	dh_auto_build -- V=1 USE_SYSTEM_JEMALLOC=yes USE_SYSTEMD=yes USE_JEMALLOC=yes
+	dh_auto_build -- V=1 USE_SYSTEMD=yes USE_JEMALLOC=yes $(JEMALLOC_OPTS)
 
 # Build documentation if not nodoc profile
 ifeq (,$(filter nodoc,$(DEB_BUILD_PROFILES)))
