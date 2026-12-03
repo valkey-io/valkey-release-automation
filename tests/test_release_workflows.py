@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -495,6 +496,29 @@ class ReleaseWorkflowCoverageTest(unittest.TestCase):
             "dpkg-scanpackages --multiversion",
             Path("scripts/publish-to-s3.sh").read_text(encoding="utf-8"),
         )
+
+    def test_deb_release_file_names_the_flat_distribution(self) -> None:
+        # The repo is flat ("deb <uri> <arch>/"): apt warns "Conflicting
+        # distribution" unless Suite matches <arch>. Codename, Origin and
+        # Label must stay unset: adding them to a published repo makes apt
+        # refuse to update ("changed its 'Codename' value from '' to ...").
+        script = Path("scripts/publish-to-s3.sh").read_text(encoding="utf-8")
+        match = re.search(r"^generate_release\(\) \{\n.*?^\}\n", script, re.M | re.S)
+        self.assertIsNotNone(match)
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "Packages").write_text("Package: valkey\n", encoding="utf-8")
+            release = subprocess.run(
+                ["bash", "-c", match.group(0) + 'generate_release "$1" arm64', "_", tmp],
+                check=True, capture_output=True, text=True,
+            ).stdout
+        fields = dict(
+            line.split(": ", 1) for line in release.splitlines() if not line.startswith(" ") and ": " in line
+        )
+        self.assertEqual(fields.get("Suite"), "arm64")
+        self.assertEqual(fields.get("Architecture"), "arm64")
+        for field in ("Codename", "Origin", "Label"):
+            self.assertNotIn(field, fields)
+        self.assertIn(" Packages\n", release)
 
     def test_helm_update_is_reviewable_and_cannot_publish_a_chart(self) -> None:
         text = workflow("update-valkey-helm.yml")

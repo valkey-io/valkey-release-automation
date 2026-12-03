@@ -81,7 +81,15 @@ generate_release() {
   local dir="$1"
   local arch="$2"
 
+  # The sources.list line points at a flat repository ("deb <uri> <arch>/"),
+  # so apt takes "<arch>/" as the distribution and checks it against Suite
+  # or Codename. With neither set, every apt-get update warns
+  # "Conflicting distribution ... (expected <arch>/ but got )".
+  # Set Suite only: apt treats a Codename, Origin or Label that appears on an
+  # already-published repo as a release-info change and refuses to update
+  # until each user runs apt-get update --allow-releaseinfo-change.
   echo "Archive: stable"
+  echo "Suite: ${arch}"
   echo "Component: main"
   echo "Architecture: ${arch}"
   echo "Date: $(date -Ru)"
