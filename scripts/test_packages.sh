@@ -823,23 +823,25 @@ test_systemd_restart_on_failure() {
     echo "Sending SIGSEGV to PID $old_pid..."
     kill -SEGV "$old_pid" 2>/dev/null || true
 
-    # Wait for service to restart
-    sleep 2
-    if wait_for_service "$server_service" 15; then
+    # Wait for systemd to start a new process. The crash handler writes its
+    # bug report (stack trace, memory test) before the old process exits,
+    # which can take seconds on slow runners; until then the unit is still
+    # active with the old MainPID, so is-active alone proves nothing.
+    local new_pid="" elapsed=0
+    while [[ $elapsed -lt 60 ]]; do
+        new_pid="$(systemctl show "$server_service" --property=MainPID --value 2>/dev/null)" || true
+        if [[ -n "$new_pid" ]] && [[ "$new_pid" != "0" ]] && [[ "$new_pid" != "$old_pid" ]] \
+            && systemctl is-active --quiet "$server_service" 2>/dev/null; then
+            break
+        fi
+        sleep 1
+        elapsed=$((elapsed + 1))
+    done
+    if [[ $elapsed -lt 60 ]]; then
         pass "$server_service restarted after SIGSEGV"
-    else
-        fail "$server_service restarted after SIGSEGV (did not become active)"
-        systemctl stop "$server_service" 2>/dev/null || true
-        return
-    fi
-
-    # Verify new PID differs
-    local new_pid
-    new_pid="$(systemctl show "$server_service" --property=MainPID --value 2>/dev/null)" || true
-    if [[ -n "$new_pid" ]] && [[ "$new_pid" != "0" ]] && [[ "$new_pid" != "$old_pid" ]]; then
         pass "new PID ($new_pid) differs from old PID ($old_pid)"
     else
-        fail "new PID ($new_pid) differs from old PID ($old_pid)"
+        fail "$server_service restarted after SIGSEGV (MainPID still ${new_pid:-unset} after 60s)"
     fi
 
     echo "Stopping $server_service..."
