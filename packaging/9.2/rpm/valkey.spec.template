@@ -72,7 +72,6 @@
     BUILD_TLS=yes \\\
     %{?lua_module_build_flag} \\\
     %{zstd_build_flag} \\\
-    USE_SYSTEM_JEMALLOC=yes \\\
     PREFIX=%{_prefix}
 
 %global install_flags \\\
@@ -87,7 +86,7 @@ Summary:        Persistent key-value database
 
 # valkey: BSD-3-Clause
 # @@BUNDLED_DEP_NAME@@: BSD-3-Clause
-# hdrhistogram, linenoise, lz4: BSD-2-Clause
+# hdrhistogram, linenoise, lz4, jemalloc: BSD-2-Clause
 # lua: MIT
 # fpconv: BSL-1.0
 # zstd (bundled on EL only): BSD-3-Clause OR GPL-2.0-only, used under BSD-3-Clause
@@ -128,7 +127,6 @@ BuildRequires:  tcl
 BuildRequires:  openssl
 
 %if 0%{?is_suse}
-BuildRequires:  jemalloc-devel
 BuildRequires:  libopenssl-devel >= 1.1.1
 BuildRequires:  pkgconfig
 BuildRequires:  python3
@@ -137,7 +135,6 @@ BuildRequires:  sysuser-tools
 BuildRequires:  pkgconfig(libsystemd)
 BuildRequires:  pkgconfig(systemd)
 %else
-BuildRequires:  jemalloc-devel
 BuildRequires:  pkgconfig
 BuildRequires:  python3
 BuildRequires:  systemd-devel
@@ -179,6 +176,7 @@ Provides:       bundled(lua-libs) = 5.1.5
 Provides:       bundled(linenoise) = 1.0
 Provides:       bundled(hdr_histogram) = 0.11.8
 Provides:       bundled(fpconv)
+Provides:       bundled(jemalloc) = 5.3.0
 Provides:       bundled(lz4) = 1.10.0
 %if %{with bundled_zstd}
 Provides:       bundled(zstd) = %{zstd_version}
@@ -297,11 +295,15 @@ mv deps/@@BUNDLED_DEP_DIR@@/COPYING         COPYING-@@BUNDLED_DEP_NAME@@-BSD-3-C
 mv deps/hdr_histogram/LICENSE.txt LICENSE-hdrhistogram
 mv deps/hdr_histogram/COPYING.txt COPYING-hdrhistogram
 mv deps/fpconv/LICENSE.txt        LICENSE-fpconv
+cp deps/jemalloc/COPYING          COPYING-jemalloc
 mv deps/lz4/LICENSE               LICENSE-lz4
 %if %{with bundled_zstd}
 cp zstd-%{zstd_version}/LICENSE   LICENSE-zstd
 %endif
 
+# Build the bundled jemalloc, not the system one: active defragmentation
+# (activedefrag) is compiled in only with it (src/allocator_defrag.h).
+# jemalloc fixes its page size at build time; use 64K where kernels may.
 %ifarch %ix86 %arm x86_64 s390x
 sed -e 's/--with-lg-quantum/--with-lg-page=12 --with-lg-quantum/' -i deps/Makefile
 %endif
@@ -513,6 +515,7 @@ EOF
 %license LICENSE-hdrhistogram
 %license COPYING-hdrhistogram
 %license LICENSE-fpconv
+%license COPYING-jemalloc
 %license LICENSE-lz4
 %if %{with bundled_zstd}
 %license LICENSE-zstd

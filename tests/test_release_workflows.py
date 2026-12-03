@@ -496,6 +496,31 @@ class ReleaseWorkflowCoverageTest(unittest.TestCase):
             Path("scripts/publish-to-s3.sh").read_text(encoding="utf-8"),
         )
 
+    def test_packages_link_the_bundled_jemalloc(self) -> None:
+        # Active defragmentation is compiled in only with Valkey's bundled
+        # jemalloc (src/allocator_defrag.h): a package linked against the
+        # distribution's libjemalloc refuses "CONFIG SET activedefrag yes".
+        packaging = Path("packaging")
+        for path in sorted(packaging.rglob("*")):
+            if not path.is_file() or "changelog" in path.name:
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            self.assertNotIn("USE_SYSTEM_JEMALLOC", text, str(path))
+            self.assertNotIn("libjemalloc-dev", text, str(path))
+            self.assertNotIn("jemalloc-devel", text, str(path))
+        rules = [p for p in packaging.rglob("rules*") if p.parent.name == "debian"]
+        self.assertTrue(rules)
+        for path in rules:
+            text = path.read_text(encoding="utf-8")
+            # jemalloc fixes its page size at build time: arm64 kernels may
+            # use 64K pages.
+            self.assertIn("JEMALLOC_CONFIGURE_OPTS=--with-lg-page=16", text, str(path))
+            self.assertIn("$(JEMALLOC_OPTS)", text, str(path))
+        for path in packaging.rglob("valkey.spec*"):
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("--with-lg-page=16", text, str(path))
+            self.assertIn("Provides:       bundled(jemalloc)", text, str(path))
+
     def test_helm_update_is_reviewable_and_cannot_publish_a_chart(self) -> None:
         text = workflow("update-valkey-helm.yml")
         self.assertIn("draft: true", text)

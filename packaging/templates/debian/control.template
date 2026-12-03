@@ -6,7 +6,6 @@ Build-Depends:
  debhelper-compat (=13),
  dh-exec,
  libhiredis-dev,
- libjemalloc-dev [linux-any],
  liblua5.1-dev,
  liblzf-dev,
  libssl-dev (>= 1.1.1),

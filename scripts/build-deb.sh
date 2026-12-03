@@ -45,7 +45,6 @@ apt-get install -y \
 # These are required to produce correct, working binaries.
 echo "Installing critical build dependencies..."
 apt-get install -y \
-  libjemalloc-dev \
   libssl-dev \
   libsystemd-dev \
   libzstd-dev \
@@ -57,7 +56,6 @@ apt-get install -y \
 apt-get install -y pkg-config || apt-get install -y pkgconf
 
 echo "Verifying critical headers..."
-ls -lah /usr/include/jemalloc/jemalloc.h
 ls -lah /usr/include/openssl/ssl.h
 
 # Optional dependencies — not available on all distros, build can
@@ -217,29 +215,6 @@ if grep -q "debhelper-compat" debian/control; then
   fi
 else
   echo "Using debian/compat file"
-fi
-
-echo "::endgroup::"
-echo ""
-
-echo "::group::Fix jemalloc for Ubuntu 22.04"
-
-if grep -q "jammy" /etc/os-release 2>/dev/null; then
-  echo "Detected Ubuntu 22.04 (Jammy)"
-
-  if [ ! -f "/usr/include/jemalloc/jemalloc.h" ]; then
-    echo "⚠ jemalloc headers not found - disabling USE_SYSTEM_JEMALLOC"
-
-    if [ -f "debian/rules" ]; then
-      echo "Patching debian/rules to disable USE_SYSTEM_JEMALLOC..."
-      sed -i "s/USE_SYSTEM_JEMALLOC=yes/USE_SYSTEM_JEMALLOC=no/g" debian/rules || true
-      echo "✓ Patched debian/rules"
-    fi
-  else
-    echo "✓ jemalloc headers found - keeping USE_SYSTEM_JEMALLOC"
-  fi
-else
-  echo "Not Ubuntu 22.04 - no jemalloc workaround needed"
 fi
 
 echo "::endgroup::"
