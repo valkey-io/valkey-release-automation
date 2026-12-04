@@ -30,7 +30,51 @@ def get_tags_from_bashbrew(json_str: str, version: str) -> list:
         logging.error(f"Error getting tags from bashbrew: {e}")
         raise
 
-def update_website_release(version: str, template_file: str, bashbrew_json: str, output_path: str) -> None:
+PACKAGING_URL = "https://download.valkey.io/packaging"
+
+
+def distro_name(platform: dict) -> str:
+    # Oracle Linux packages are the ones RHEL users install, so say so.
+    name = platform["name"]
+    if platform["id"].startswith("el") and name.startswith("Oracle Linux "):
+        name += " / RHEL " + name.rsplit(" ", 1)[-1]
+    return name
+
+
+def linux_packages_block(version: str, platforms_file: str) -> str:
+    """The linux_packages entry of a release page's extra front matter.
+
+    There is one repository per release line, holding every release of the
+    line. The distributions come from package-platforms.json, the matrix
+    packages.yml built and published this release for. APK is left out until
+    its repositories are published.
+    """
+    with open(platforms_file) as f:
+        platforms = json.load(f)
+    line = ".".join(version.split(".")[:2])
+
+    distros = []
+    for platform in platforms["rpm"]["platform"]:
+        kind = "suse" if platform["family"] == "suse" else "rpm"
+        distros.append((platform["id"], distro_name(platform), kind))
+    for platform in platforms["deb"]["platform"]:
+        distros.append((platform["id"], distro_name(platform), "deb"))
+
+    lines = [
+        "    linux_packages:",
+        f'        repo: "{PACKAGING_URL}/valkey-{line}"',
+        f'        gpg_key: "{PACKAGING_URL}/GPG-KEY-valkey.asc"',
+        "        distros:",
+    ]
+    lines += [
+        f'            - {{ id: "{id_}", name: "{name}", type: "{kind}" }}'
+        for id_, name, kind in distros
+    ]
+    return "\n".join(lines)
+
+
+def update_website_release(version: str, template_file: str, bashbrew_json: str, output_path: str,
+                           platforms_file: str | None = None) -> None:
     try:
         with open(template_file, 'r') as f:
             template = f.read()
@@ -40,10 +84,15 @@ def update_website_release(version: str, template_file: str, bashbrew_json: str,
 
         file_path = f"{output_path}/v{version.replace('.', '-')}.md"
 
+        # Without published packages the placeholder renders as an empty
+        # line. A template without the placeholder ignores the argument.
+        linux_packages = linux_packages_block(version, platforms_file) if platforms_file else ""
+
         content = template.format(
             version=version,
             date=datetime.now().strftime("%Y-%m-%d"),
-            tags=tags_section
+            tags=tags_section,
+            linux_packages=linux_packages,
         )
 
         with open(file_path, 'w') as f:
@@ -54,12 +103,12 @@ def update_website_release(version: str, template_file: str, bashbrew_json: str,
         raise
 
 if __name__ == "__main__":
-    if len(sys.argv) != 5:
-        logging.error("Usage: python automate_website_release.py <version> <template_file> <bashbrew_json_string> <output_path>")
+    if len(sys.argv) not in (5, 6):
+        logging.error("Usage: python automate_website_description.py <version> <template_file> <bashbrew_json_string> <output_path> [<package_platforms_json>]")
         sys.exit(1)
-    
+
     try:
-        update_website_release(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4])
+        update_website_release(*sys.argv[1:])
     except Exception as e:
         logging.error(f"An unexpected error occurred: {e}")
         sys.exit(1)

@@ -512,11 +512,16 @@ jobs:
       - update-valkey-hashes
       - update-valkey-container
       - update-try-valkey
+      - release-build-packages
       - prod-approval
     # update-try-valkey is in needs only so its try_valkey_uploaded output
     # is readable; a Try Valkey failure must not suppress the independent
     # release-page update, so the gate is !cancelled() with explicit
     # success checks on the prerequisites this job genuinely requires.
+    # release-build-packages is in needs only for ordering: the release page
+    # lists the Linux packages when the repository holds this version, which
+    # update-valkey-website.yml checks itself, so a run that skips or fails
+    # the packages still updates the page.
     # prod-approval is mandatory here because this is a production-only job;
     # the skipped allowance remains for expression robustness on non-prod runs.
     # Release candidates get a release page too (/download/releases/ lists

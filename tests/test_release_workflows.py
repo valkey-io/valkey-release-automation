@@ -110,6 +110,22 @@ class ReleaseWorkflowCoverageTest(unittest.TestCase):
         self.assertIn('if has("can_admins_bypass") then .can_admins_bypass else true end', text)
         self.assertNotIn(".can_admins_bypass // true", text)
 
+    def test_release_page_lists_packages_after_they_are_published(self) -> None:
+        build = yaml.safe_load(workflow("build-release.yml"))
+        website_job = build["jobs"]["update-valkey-website"]
+        # Ordering only: the page update must not depend on the packages
+        # succeeding in this run.
+        self.assertIn("release-build-packages", website_job["needs"])
+        self.assertNotIn("needs.release-build-packages.result", website_job["if"])
+
+        website = yaml.safe_load(workflow("update-valkey-website.yml"))
+        steps = website["jobs"]["update-website"]["steps"]
+        ids = [step.get("id") for step in steps]
+        self.assertLess(ids.index("linux-packages"), ids.index("update-website"))
+        update = steps[ids.index("update-website")]
+        self.assertEqual(update["env"]["PLATFORMS"], "${{ steps.linux-packages.outputs.platforms }}")
+        self.assertIn('${PLATFORMS:+"$PLATFORMS"}', update["run"])
+
     def test_archive_and_package_builds_use_exact_source_sha(self) -> None:
         archives = workflow("call-build-linux-archives.yml")
         packages = workflow("packages.yml")
