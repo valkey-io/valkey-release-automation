@@ -86,6 +86,29 @@ jobs:
           VERSION_DASHED=${VERSION//./-}
           echo "version_dashed=$VERSION_DASHED" >> $GITHUB_OUTPUT
 
+      # The release page offers the Linux packages when the repository for
+      # the release line holds this version. The packages are published
+      # together, so the first DEB platform's index stands for all of them.
+      # This also covers a run that published the packages earlier and now
+      # updates only the website.
+      - name: Check for published Linux packages
+        id: linux-packages
+        env:
+          VERSION: ${{ inputs.version }}
+          PLATFORMS: valkey-release-automation/.github/package-platforms.json
+        run: |
+          set -euo pipefail
+          LINE=$(cut -d. -f1-2 <<<"$VERSION")
+          OS=$(jq -r '.deb.platform[0].id' "$PLATFORMS")
+          INDEX="https://download.valkey.io/packaging/valkey-${LINE}/deb/${OS}/amd64/Packages"
+          if PACKAGES=$(curl -fsSL --retry 3 "$INDEX") && grep -q "^Version: ${VERSION//./\\.}-" <<<"$PACKAGES"; then
+            echo "Valkey ${VERSION} is in ${INDEX}; the release page lists the Linux packages."
+            echo "platforms=${PLATFORMS}" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Valkey ${VERSION} is not in ${INDEX}; the release page leaves the Linux packages out."
+            echo "platforms=" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Update Website Release File
         id: update-website
         # bashbrew_json is a large caller-supplied JSON blob; it must reach
@@ -94,12 +117,14 @@ jobs:
           VERSION: ${{ inputs.version }}
           BASHBREW_JSON: ${{ inputs.bashbrew_json }}
           VERSION_DASHED: ${{ steps.format-version.outputs.version_dashed }}
+          PLATFORMS: ${{ steps.linux-packages.outputs.platforms }}
         run: |
           python valkey-release-automation/scripts/automate_website_description.py \
             "$VERSION" \
             valkey-io.github.io/templates/valkey-website-template.md \
             "$BASHBREW_JSON" \
-            valkey-io.github.io/content/download/releases
+            valkey-io.github.io/content/download/releases \
+            ${PLATFORMS:+"$PLATFORMS"}
 
           cd valkey-io.github.io
           git config user.name "github-actions[bot]"
