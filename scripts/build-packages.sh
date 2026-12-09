@@ -143,7 +143,7 @@ build_deb() {
       apt-get install -y -qq \
         build-essential debhelper devscripts fakeroot dpkg-dev \
         ca-certificates wget lsb-release \
-        libjemalloc-dev libssl-dev libsystemd-dev \
+        libssl-dev libsystemd-dev \
         pkg-config tcl tcl-dev dh-exec 2>&1 | tail -1
 
       # Optional deps — non-fatal
@@ -165,13 +165,6 @@ build_deb() {
 
       # Fix debhelper compat conflict
       grep -q "debhelper-compat" debian/control && rm -f debian/compat
-
-      # Jemalloc workaround for Jammy
-      if grep -q "jammy" /etc/os-release 2>/dev/null; then
-        if [ ! -f "/usr/include/jemalloc/jemalloc.h" ]; then
-          sed -i "s/USE_SYSTEM_JEMALLOC=yes/USE_SYSTEM_JEMALLOC=no/g" debian/rules || true
-        fi
-      fi
 
       # Install remaining build-deps
       if command -v mk-build-deps &>/dev/null; then
@@ -235,7 +228,7 @@ build_rpm() {
       if [ "$PLATFORM_FAMILY" = "suse" ]; then
         zypper refresh
         zypper install -y \
-          rpm-build rpmdevtools gcc make jemalloc-devel libopenssl-devel \
+          rpm-build rpmdevtools gcc make libopenssl-devel \
           pkg-config procps python3 sysuser-shadow sysuser-tools tcl \
           systemd-devel systemd libsystemd0 wget tar gzip
         zypper install -y pandoc python3-yaml 2>/dev/null || true
@@ -248,7 +241,7 @@ build_rpm() {
         fi
 
         $PKG_MGR install -y \
-          rpm-build rpmdevtools gcc make jemalloc-devel openssl-devel \
+          rpm-build rpmdevtools gcc make openssl-devel \
           pkgconfig procps-ng python3 systemd-devel systemd-rpm-macros \
           tcl wget tar gzip
 

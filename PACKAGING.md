@@ -426,7 +426,6 @@ valkey.spec.template structure:
 |------|-------|---------|
 | `BUILD_WITH_SYSTEMD` | yes | Enable systemd notify support |
 | `BUILD_TLS` | yes | Enable TLS/SSL support |
-| `USE_SYSTEM_JEMALLOC` | yes | Link against system jemalloc |
 | `DEBUG` | "" | Disable debug symbols in build |
 | `V` | 1 | Verbose build output |
 
@@ -533,8 +532,7 @@ packaging/N.M/debian/            # Version-specific overrides only
 │   ├── series
 │   ├── debian-packaging/
 │   │   └── 0001-Set-Debian-configuration-defaults.patch
-│   ├── 0002-Add-CPPFLAGS-to-upstream-makefiles.patch
-│   └── 0004-Add-support-for-USE_SYSTEM_JEMALLOC-flag.patch
+│   └── 0002-Add-CPPFLAGS-to-upstream-makefiles.patch
 └── valkey-conf.patch            # (if present)
 
 Note: 7.2 retains the traditional layout with control, rules, and all
@@ -605,7 +603,7 @@ Set in `debian/rules`:
 | Variable | Value | Purpose |
 |----------|-------|---------|
 | `BUILD_TLS` | yes | TLS support |
-| `USE_SYSTEM_JEMALLOC` | yes | System jemalloc (not bundled) |
+| `USE_JEMALLOC` | yes | Bundled jemalloc (needed for active defrag); `--with-lg-page=16` on arm64/ppc64el |
 | `USE_SYSTEMD` | yes | Systemd notify support |
 | `DEB_BUILD_MAINT_OPTIONS` | hardening=+all optimize=+lto | Full hardening + LTO |
 | `DEB_CFLAGS_MAINT_APPEND` | -I/usr/include/liblzf | LZF compression headers |
@@ -961,27 +959,20 @@ Applied via `dpkg-source` with `--fuzz=0` (strict matching). The patch series is
 │                                                                    │
 │  2. 0002-Add-CPPFLAGS-to-upstream-makefiles.patch                 │
 │     └─ Propagates CPPFLAGS through src/Makefile and deps/Makefile  │
-│                                                                    │
-│  3. 0004-Add-support-for-USE_SYSTEM_JEMALLOC-flag.patch           │
-│     └─ Enables building against system jemalloc instead of bundled │
-│        (critical for Debian policy compliance)                     │
 └────────────────────────────────────────────────────────────────────┘
 ```
 
-> **Active defragmentation is unavailable in the DEB packages.** Upstream
-> gates `HAVE_DEFRAG` on the vendored jemalloc — `JEMALLOC_FRAG_HINT` on
-> 7.2/8.0, `VALKEY_VENDORED_JEMALLOC` (injected by
-> `deps/jemalloc/include/jemalloc/jemalloc.sh`) from 8.1 on. Because
-> `0004` links the distro's jemalloc, `activedefrag yes` is refused both at
-> startup and via `CONFIG SET`. The RPM packages do not carry this patch and
-> build the vendored jemalloc, so they keep defrag. Tracked upstream in
-> [valkey-io/valkey#1882](https://github.com/valkey-io/valkey/issues/1882);
-> the gate itself is deliberate (valkey-io/valkey#1985, after #1585).
->
-> `0004` needs no C source changes: `jemalloc.h` strips the `je_` prefix
-> when the library is built without one, then `#undef`s the `je_*` names at
-> the end of the header unless `JEMALLOC_NO_DEMANGLE` is defined. The patch
-> defines it via `FINAL_CFLAGS`, which is why it is a single Makefile hunk.
+> **The DEB packages link Valkey's bundled jemalloc**, as the RPMs always
+> have. Upstream gates `HAVE_DEFRAG` on the vendored jemalloc
+> (`JEMALLOC_FRAG_HINT` on 7.2/8.0, `VALKEY_VENDORED_JEMALLOC` from 8.1 on;
+> see `src/allocator_defrag.h`), so with the distribution's libjemalloc
+> `activedefrag yes` was refused both at startup and via `CONFIG SET`
+> (valkey-io/valkey#1882). Earlier DEB releases carried
+> `0004-Add-support-for-USE_SYSTEM_JEMALLOC-flag.patch` to link
+> `libjemalloc.so.2`; it was dropped together with `libjemalloc-dev`.
+> jemalloc fixes its page size at build time, so `debian/rules` passes
+> `JEMALLOC_CONFIGURE_OPTS=--with-lg-page=16` on arm64 and ppc64el, where
+> kernels may use 64K pages (the RPM spec does the same in `%prep`).
 
 > **`0001-Fix-FTBFS-on-kFreeBSD.patch` was dropped** (all five versions).
 > It added `__GLIBC__` to the `_XOPEN_SOURCE 700` condition in
@@ -1362,7 +1353,7 @@ All scripts live in the `scripts/` directory. The core build and publishing scri
 | `packaging/templates/debian/` | `/packaging-templates:ro` | Templates (8.1/9.0+) |
 | `output/` | `/output` | Built DEBs written here |
 
-**Execution flow:** see the step-by-step diagram in [DEB Build Process](#deb-build-process): this script performs steps 2-9 (everything after the container launch) and finishes by copying the `.deb`, `.ddeb`, `.buildinfo`, and `.changes` files to `/output/`. In addition to those steps it installs the build tools, fixes debhelper compat conflicts (removes `debian/compat` when `debhelper-compat` is used), and disables `USE_SYSTEM_JEMALLOC` on Ubuntu 22.04 (Jammy) when jemalloc headers are missing.
+**Execution flow:** see the step-by-step diagram in [DEB Build Process](#deb-build-process): this script performs steps 2-9 (everything after the container launch) and finishes by copying the `.deb`, `.ddeb`, `.buildinfo`, and `.changes` files to `/output/`. In addition to those steps it installs the build tools, fixes debhelper compat conflicts (removes `debian/compat` when `debhelper-compat` is used),.
 
 ---
 

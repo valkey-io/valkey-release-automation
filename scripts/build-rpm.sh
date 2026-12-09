@@ -17,7 +17,6 @@ if [ "$PLATFORM_FAMILY" = "suse" ]; then
     rpmdevtools \
     gcc \
     make \
-    jemalloc-devel \
     libopenssl-devel \
     pkg-config \
     procps \
@@ -64,7 +63,6 @@ else
     rpmdevtools \
     gcc \
     make \
-    jemalloc-devel \
     openssl \
     openssl-devel \
     pkgconfig \

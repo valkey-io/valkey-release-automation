@@ -19,6 +19,16 @@ VALKEY_DOC_VERSION = @@DOC_VERSION@@
 #   DEB_BUILD_PROFILES=pkg.valkey.lua-module dpkg-buildpackage ...
 LUA_MODULE := $(if $(filter pkg.valkey.lua-module,$(DEB_BUILD_PROFILES)),yes,no)
 
+include /usr/share/dpkg/architecture.mk
+
+# Link Valkey's bundled jemalloc, not the distribution's libjemalloc: active
+# defragmentation (activedefrag) is compiled in only with the bundled copy
+# (src/allocator_defrag.h). jemalloc fixes its page size at build time, so
+# build it for 64K pages where kernels may use them, as the RPM spec does.
+ifneq (,$(filter $(DEB_HOST_ARCH),arm64 ppc64el))
+JEMALLOC_OPTS = JEMALLOC_CONFIGURE_OPTS=--with-lg-page=16
+endif
+
 # Build jemalloc in parallel
 ifneq (,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
 	NUMJOBS = $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
@@ -44,9 +54,9 @@ ifeq ($(LUA_MODULE),yes)
 	# binary-or-shlib-defines-rpath. Removing at source avoids needing
 	# chrpath/patchelf (matches the RPM spec %prep approach).
 	sed -i '/FINAL_LDFLAGS.*-Wl,-rpath/d' src/Makefile
-	dh_auto_build -- V=1 USE_SYSTEM_JEMALLOC=yes USE_SYSTEMD=yes USE_JEMALLOC=yes BUILD_LUA=module PREFIX=/usr@@EXTRA_BUILD_FLAGS@@
+	dh_auto_build -- V=1 USE_SYSTEMD=yes USE_JEMALLOC=yes $(JEMALLOC_OPTS) BUILD_LUA=module PREFIX=/usr@@EXTRA_BUILD_FLAGS@@
 else
-	dh_auto_build -- V=1 USE_SYSTEM_JEMALLOC=yes USE_SYSTEMD=yes USE_JEMALLOC=yes PREFIX=/usr@@EXTRA_BUILD_FLAGS@@
+	dh_auto_build -- V=1 USE_SYSTEMD=yes USE_JEMALLOC=yes $(JEMALLOC_OPTS) PREFIX=/usr@@EXTRA_BUILD_FLAGS@@
 endif
 
 # Build documentation if not nodoc profile
