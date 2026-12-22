@@ -197,7 +197,7 @@ request id. It builds the archive matrix and, for GA releases, every RPM/DEB/APK
 package without receiving AWS or publishing credentials. Candidate execution
 runs in explicitly read-only jobs with checkout credentials disabled; separate
 publisher jobs alone can mint OIDC tokens. The expected 2 x86, 2 ARM, 28 RPM,
-8 DEB and 6 APK breadth is enforced exactly (APK is 0 for 7.2, which has no APK
+8 DEB and 8 APK breadth is enforced exactly (APK is 0 for 7.2, which has no APK
 packaging; packages are intentionally skipped for RCs). Skipped GA package
 builds fail the summary job.
 
@@ -1102,15 +1102,16 @@ Platforms are defined in [`.github/package-platforms.json`](.github/package-plat
 | Alpine Linux 3.22 | `v3.22` | x86_64, aarch64 |
 | Alpine Linux 3.23 | `v3.23` | x86_64, aarch64 |
 | Alpine Linux 3.24 | `v3.24` | x86_64, aarch64 |
+| Alpine Linux 3.25 | `v3.25` | x86_64, aarch64 |
 
 ### Total Build Matrix
 
 ```
 RPM:  14 platforms × 2 architectures = 28 builds
 DEB:   4 platforms × 2 architectures =  8 builds
-APK:   3 platforms × 2 architectures =  6 builds (Valkey 8.0+)
+APK:   4 platforms × 2 architectures =  8 builds (Valkey 8.0+)
                                        ─────────
-                              Total:   42 builds per version (36 for 7.2)
+                              Total:   44 builds per version (36 for 7.2)
 ```
 
 ---

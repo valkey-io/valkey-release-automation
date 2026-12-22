@@ -203,9 +203,12 @@ echo ""
 
 echo "::group::Build APKs"
 export PACKAGER="Valkey Build System <build@valkey.io>"
+# abuild 3.18 (Alpine 3.25) keeps its keys in ~/.config/abuild unless
+# ~/.abuild exists; pin the directory so every release uses the same one.
+export ABUILD_USERDIR="$HOME/.abuild"
 abuild-keygen -a -n
 # abuild indexes its local output repo and must trust its own key for that.
-cp "$HOME"/.abuild/*.rsa.pub /etc/apk/keys/
+cp "$ABUILD_USERDIR"/*.rsa.pub /etc/apk/keys/
 abuild -F checksum
 REPODEST=/work/packages abuild -F -r
 echo "::endgroup::"

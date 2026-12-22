@@ -194,7 +194,9 @@ doc() {
 _compat_redis() {
 	pkgdesc="Compatibility symlinks for Redis (redis-* commands)"
 	depends="$pkgname=$pkgver-r$pkgrel !redis"
-	amove 'usr/bin/redis-*'
+	# abuild 3.18 (Alpine 3.25) no longer expands patterns in amove, so let
+	# the shell expand this one from inside $pkgdir.
+	(cd "$pkgdir" && amove usr/bin/redis-*)
 }
 
 _compat_redis_dev() {

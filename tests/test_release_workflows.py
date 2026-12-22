@@ -81,7 +81,7 @@ class ReleaseWorkflowCoverageTest(unittest.TestCase):
             "Enforce the complete release matrix",
             '"$X86_COUNT" -ne 2',
             '"$RPM_JOBS" -ne 28',
-            '"$APK_JOBS" -ne 6',
+            '"$APK_JOBS" -ne 8',
         ):
             self.assertIn(contract, text)
 

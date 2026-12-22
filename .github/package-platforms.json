@@ -32,7 +32,8 @@
     "platform": [
       { "name": "Alpine 3.22", "container": "alpine:3.22", "id": "alpine3.22", "branch": "v3.22" },
       { "name": "Alpine 3.23", "container": "alpine:3.23", "id": "alpine3.23", "branch": "v3.23" },
-      { "name": "Alpine 3.24", "container": "alpine:3.24", "id": "alpine3.24", "branch": "v3.24" }
+      { "name": "Alpine 3.24", "container": "alpine:3.24", "id": "alpine3.24", "branch": "v3.24" },
+      { "name": "Alpine 3.25", "container": "alpine:3.25", "id": "alpine3.25", "branch": "v3.25" }
     ]
   }
 }
