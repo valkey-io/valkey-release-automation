@@ -27,7 +27,7 @@ RPM_IMAGES=(
 # Alpine runs OpenRC instead of systemd (see setup_openrc_container.sh).
 APK_IMAGES=(
     "alpine:3.22"
-    "alpine:3.24"
+    "alpine:3.25"
 )
 ALL_IMAGES=("${DEB_IMAGES[@]}" "${RPM_IMAGES[@]}" "${APK_IMAGES[@]}")
 
@@ -86,7 +86,7 @@ Options:
 Supported images:
   DEB: ubuntu:24.04, debian:bookworm
   RPM: rockylinux:9, oraclelinux:9, amazonlinux:2023
-  APK: alpine:3.22, alpine:3.24
+  APK: alpine:3.22, alpine:3.25
 
 Examples:
   # Single OS, local packages

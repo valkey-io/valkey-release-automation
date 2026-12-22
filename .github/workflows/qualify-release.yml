@@ -264,8 +264,8 @@ jobs:
               APK_JOBS=0
             else
               APK_JOBS=$(jq '(.apk.arch | length) * (.apk.platform | length)' .github/package-platforms.json)
-              if [[ "$APK_JOBS" -ne 6 ]]; then
-                echo "Incomplete package matrix: expected apk=6, got apk=$APK_JOBS."
+              if [[ "$APK_JOBS" -ne 8 ]]; then
+                echo "Incomplete package matrix: expected apk=8, got apk=$APK_JOBS."
                 exit 1
               fi
             fi
