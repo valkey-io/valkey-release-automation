@@ -147,9 +147,13 @@ jobs:
 
   publish-valkey:
     name: Publish package ${{ matrix.distro.target }} ${{ matrix.distro.arch }}
-    if: inputs.publish
+    # release-aws allows only main, so a build from another branch skips the
+    # upload instead of failing that branch rule.
+    if: ${{ inputs.publish && github.ref == 'refs/heads/main' }}
     needs: build-valkey
     runs-on: ubuntu-latest
+    # The AWS role's trust policy names this environment's OIDC subject.
+    environment: release-aws
     permissions:
       contents: read
       id-token: write

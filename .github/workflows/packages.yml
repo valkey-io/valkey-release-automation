@@ -941,6 +941,10 @@ jobs:
           github.ref == 'refs/heads/main' &&
           ((inputs.release_gate_passed == true) ||
            github.event_name == 'workflow_dispatch') }}
+    # The AWS role's trust policy names this environment's OIDC subject.
+    # release-aws allows only main and has no reviewers, so it adds no
+    # approval.
+    environment: release-aws
     permissions:
       id-token: write
       contents: read
@@ -1024,6 +1028,7 @@ jobs:
     # with a skipped dependency is subtle, and this job writes the public
     # install instructions.
     if: ${{ success() && inputs.publish == true && github.ref == 'refs/heads/main' }}
+    environment: release-aws
     permissions:
       id-token: write
       contents: write

@@ -501,6 +501,23 @@ class ReleaseWorkflowCoverageTest(unittest.TestCase):
                     f"{name}:{job} writes production without requiring main",
                 )
 
+    def test_every_aws_role_job_uses_the_release_aws_environment(self) -> None:
+        # The AWS role's trust policy names the release-aws environment's OIDC
+        # subject, so every job that assumes the role must declare that
+        # environment. release-publish stays the only approval gate.
+        for name, jobs in (
+            ("call-build-linux-archives.yml", ("publish-valkey",)),
+            ("packages.yml", ("publish-to-s3", "deploy-pages")),
+            ("update-try-valkey.yml", ("upload-try-valkey",)),
+        ):
+            doc = yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+            for job in jobs:
+                self.assertEqual(
+                    doc["jobs"][job].get("environment"),
+                    "release-aws",
+                    f"{name}:{job} assumes the AWS role outside release-aws",
+                )
+
     def test_eol_debian_build_and_test_use_immutable_package_snapshot(self) -> None:
         platforms = json.loads(
             Path(".github/package-platforms.json").read_text(encoding="utf-8")
