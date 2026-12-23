@@ -57,7 +57,7 @@ Add this token as a secret in your repository (ex: `PAT_TOKEN`).
                 "Condition": {
                     "StringLike": {
                         "token.actions.githubusercontent.com:sub": [
-                            "repo:<owner>/valkey-release-automation:ref:refs/heads/main"
+                            "repo:<owner>/valkey-release-automation:environment:release-aws"
                         ],
                         "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
                     }
@@ -68,9 +68,14 @@ Add this token as a secret in your repository (ex: `PAT_TOKEN`).
     ```
 **Note:** Remember to replace `<aws_account_id>` with your actual aws account id.
 
-**Warning:** Keep the OIDC subject restricted to this repository's exact default branch. Production callers are refused from other refs.
+**Warning:** Keep the OIDC subject restricted to this repository's `release-aws` environment, which allows only the default branch. Production callers are refused from other refs.
 ### c. Create a secret named `AWS_ROLE_TO_ASSUME`
 - The secret value for this token is the arn of the IAM role that you just created.
+
+### d. Create an environment named `release-aws`
+- Go to the repository Settings, then Environments, and create an environment named exactly `release-aws`.
+- Under **Deployment branches and tags**, choose **Selected branches and tags** and add only the default branch. Prevent admin bypass. Do not add required reviewers.
+- Every job that assumes the AWS role declares this environment, so the role's trust policy can name it. It limits the role to the default branch and adds no approval; `release-publish` below stays the only approval gate.
 
 ## 4. Provision the release-publish Protected Environment
 The release path's production writes are gated behind a GitHub protected environment named `release-publish`. Without it, the gate job approves automatically and provides no protection. Standalone `workflow_dispatch` publications are a deliberate exception, described below.

@@ -222,6 +222,8 @@ jobs:
       ${{ needs.build-try-valkey.outputs.should_build == 'true' &&
           github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
+    # The AWS role's trust policy names this environment's OIDC subject.
+    environment: release-aws
     permissions:
       contents: read
       id-token: write
